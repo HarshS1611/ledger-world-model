@@ -203,8 +203,8 @@ def test_a_run_interrupted_and_resumed_from_the_hub_matches_an_uninterrupted_run
 
     uninterrupted = train_mod.train(make("full"))
 
-    first = make("session1", max_steps=10)
-    train_mod.train(first)
+    first = make("session1")
+    train_mod.train(first, stop_at=10)
     hub.push_run(first)
 
     second = make("session1")  # a new session: same run name, nothing on disk, 20 steps wanted

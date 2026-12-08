@@ -22,14 +22,17 @@ train:
   seed: 0
   device: auto
   batch_size: 64
-  lr: 0.001
+  lr: 0.0006
+  warmup_steps: 500
+  min_lr: 0.00006
+  grad_clip: 1.0
   weight_decay: 0.0
   max_steps: 20000
   eval_interval: 500
   eval_iters: 20
   log_interval: 100
   ckpt_interval: 1000
-  out_dir: runs/s1m
+  out_dir: runs/s1m-v2
 
 hub:
   data_repo: Boogeymann/ledger-world-model-data

@@ -1,5 +1,6 @@
 import argparse
 import csv
+import math
 import os
 import time
 from pathlib import Path
@@ -84,6 +85,16 @@ def append_log(path, row):
         csv.DictWriter(f, fieldnames=LOG_FIELDS).writerow(row)
 
 
+def lr_at(step, tcfg):
+    # linear warmup, then cosine decay to min_lr; depends only on step, so resume is safe
+    base, warm, total = tcfg["lr"], tcfg.get("warmup_steps", 0), tcfg["max_steps"]
+    min_lr = tcfg.get("min_lr", base * 0.1)
+    if step < warm:
+        return base * step / warm
+    progress = (step - warm) / max(1, total - warm)
+    return min_lr + 0.5 * (base - min_lr) * (1 + math.cos(math.pi * progress))
+
+
 def train(cfg, resume=True, stop_at=None):
     # stop_at ends this call early (a checkpoint is saved there) so a long run can be done in chunks
     dcfg, mcfg, tcfg = cfg["data"], cfg["model"], cfg["train"]
@@ -121,6 +132,10 @@ def train(cfg, resume=True, stop_at=None):
             raise RuntimeError(f"loss is {loss.item()} at step {step}")
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
+        if tcfg.get("grad_clip"):
+            torch.nn.utils.clip_grad_norm_(model.parameters(), tcfg["grad_clip"])
+        for group in optimizer.param_groups:
+            group["lr"] = lr_at(step, tcfg)
         optimizer.step()
 
         val = estimate_val_loss(model, val_tokens, tcfg, tokenizer.pad_id, device) if step % tcfg["eval_interval"] == 0 else ""

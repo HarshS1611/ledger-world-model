@@ -4,6 +4,26 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-08 (s1m on Kaggle, first attempt)
+
+## Tried
+s1m (`configs/s1m.yaml`) on Kaggle: constant lr 0.001, no warmup, no decay, no gradient clipping. Ran to step 4000.
+
+## Expected
+Loss falls and flattens. Most of each transfer (sender, receiver, amount) is random, so there is a floor the loss cannot go below. Only the `+`/`x` marker, the amount-vs-balance limit and the fixed format characters (`A > : ;`) are learnable. A rough estimate puts the random part near 0.8 nats per character (not measured yet).
+
+## Happened
+Loss fell fast, then flattened: val 0.895 at step 500, 0.881 at 1500. So the loss is close to its floor early, and the balance-dependent part only moves the second decimal place. The loss is not the metric to watch: the marker accuracy on invalid transfers is. A model that ignores balances and always says `+` would also sit near this loss.
+
+At step 2400 the train loss jumped from about 0.878 to 0.934. Val went from 0.881 (step 2000) to 0.908 (step 2500) and was back only to 0.891 by step 4000. Step 2400 is not a chunk boundary (chunks end at 500, 1000, 2000), so this is training instability, not a resume bug. Likely cause: the constant lr with no warmup and no clipping, so one bad batch knocked the weights off course. That matters here because the signal I care about is in the second decimal place.
+
+Fix in `train.py`: linear warmup, cosine decay to `min_lr`, and gradient clipping (`lr_at`, `grad_clip`). s1m and s3m now use lr 0.0006, warmup 500, min_lr 0.00006, grad_clip 1.0, and write to `runs/s1m-v2` and `runs/s3m-v2` so they start fresh. Two resume tests had to change: they simulated an interruption by shrinking `max_steps`, which now changes the schedule. They use `stop_at` instead, which is what the Kaggle notebook does. `make test`: 91 passed, 1 skipped. `make train-tiny`: lr decays 0.00094 to 0.0001 and val falls 1.146 to 0.925 (tiny has no warmup set).
+
+## Next
+Cancel the old s1m run, start s1m-v2 and s3m-v2 with Save Version. In the new log.csv the lr should rise for 500 steps, then fall. When a run finishes: `python -m ledgergpt.evaluate --config configs/s1m.yaml --ckpt runs/s1m-v2/ckpt.pt` and compare invalid-marker accuracy with the "amount > 50" rule.
+
+---
+
 ## 2026-12-08
 
 ## Tried

@@ -78,11 +78,19 @@ def test_val_loss_is_only_logged_at_eval_steps(cfg, tmp_path):
 
 def test_resuming_matches_an_uninterrupted_run(cfg, tmp_path):
     full = train_mod.train(with_run(cfg, tmp_path / "full"))
-    train_mod.train(with_run(cfg, tmp_path / "split", max_steps=10))
+    train_mod.train(with_run(cfg, tmp_path / "split"), stop_at=10)  # max_steps stays the same, so the lr schedule does too
     resumed = train_mod.train(with_run(cfg, tmp_path / "split"))
     assert state_equal(full.state_dict(), resumed.state_dict())
     keep = lambda d: [(r["step"], r["train_loss"], r["val_loss"]) for r in read_log(d)]
     assert keep(tmp_path / "full") == keep(tmp_path / "split")
+
+
+def test_lr_warms_up_then_decays_to_min_lr():
+    tcfg = dict(lr=1e-3, warmup_steps=10, min_lr=1e-4, max_steps=110)
+    assert train_mod.lr_at(5, tcfg) == pytest.approx(5e-4)
+    assert train_mod.lr_at(10, tcfg) == pytest.approx(1e-3)
+    assert train_mod.lr_at(60, tcfg) == pytest.approx(5.5e-4)
+    assert train_mod.lr_at(110, tcfg) == pytest.approx(1e-4)
 
 
 def test_resuming_drops_log_rows_written_after_the_checkpoint(cfg, tmp_path):
