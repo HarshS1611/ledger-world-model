@@ -4,6 +4,34 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-08 (behaviour: s1m-v2 and s3m-v2 marker accuracy)
+
+## Tried
+Pulled both final checkpoints from Hugging Face and ran `ledgergpt.evaluate` on the test split. The marker is predicted teacher-forced from the logits one character before it, choosing between `+` and `x` only. Same 51973 transfers as the baselines (46710 valid, 5263 invalid).
+
+## Expected
+Both beat the best amount-only rule (amount <= 50) on invalid recall. 3M better than 1M.
+
+## Happened
+| rule / model   | valid recall | invalid recall | balanced |
+|----------------|--------------|----------------|----------|
+| always +       | 1.0000       | 0.0000         | 0.5000   |
+| amount <= 50   | 0.8703       | 0.8070         | 0.8386   |
+| 1M (s1m-v2)    | 0.9985       | 0.8450         | 0.9218   |
+| 3M (s3m-v2)    | 0.9988       | 0.9168         | 0.9578   |
+
+Overall accuracy: 1M 0.9830, 3M 0.9905.
+
+At the models' valid recall (about 0.9985), the best amount rule is amount <= 98, which catches only 0.0325 of invalid transfers (balanced 0.5157). Both models catch far more while making almost no false alarms on valid transfers, so they use more than the amount. 3M is clearly better than 1M on invalid recall (0.917 vs 0.845), which fits its earlier, deeper loss drop.
+
+This does not yet show the models track exact balances. A shortcut could explain part of it, for example "this sender has already sent a lot in this sequence". The probes and the intervention have to separate the two.
+
+## Next
+- Write the SPEC.md predictions before probing.
+- Build the activations, probes and intervention.
+
+---
+
 ## 2026-12-08 (s3m-v2 on Kaggle, baselines)
 
 ## Tried
