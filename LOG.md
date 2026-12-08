@@ -4,6 +4,46 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-08 (s3m-v2 on Kaggle, baselines)
+
+## Tried
+s3m-v2 with the same schedule as s1m-v2: lr 0.0006, 500 warmup steps, cosine decay to 0.00006, grad_clip 1.0, 20000 steps. Ran `scripts/baslines.py` on the test split.
+
+## Expected
+Lower final val than 1M. Same plateau-then-drop shape.
+
+## Happened
+Final val at step 20000: 0.8275 (lowest 0.8266 at step 19500). No spikes.
+
+|                | 1M                  | 3M                   |
+|----------------|---------------------|----------------------|
+| Final val loss | 0.8338              | 0.8275               |
+| Plateau        | steps 2000 to 8000  | steps 2000 to 3000   |
+| Main drop      | steps 8000 to 14000 | steps 3500 to 11000  |
+
+3M val: 0.8807 (2000), 0.8799 (3000), 0.8761 (3500), 0.8703 (5000), 0.8517 (8000), 0.8390 (10000), 0.8349 (11000), 0.8327 (12000), then flat near 0.828.
+
+The 3M drop starts about 5000 steps earlier than the 1M drop. Both runs had the same lr schedule, and at step 3500 the lr was still 0.00057, close to its peak. So lr decay can't be what starts the 3M drop, which makes the "lr alone" explanation for the 1M drop weaker too. If the drop is balance tracking appearing, the 3M model learns it sooner and better. That is a prediction for the probes: write it in SPEC.md before running them.
+
+Baselines on the test split (51973 transfers, 46710 valid, 5263 invalid):
+
+| rule          | valid recall | invalid recall | balanced |
+|---------------|--------------|----------------|----------|
+| always +      | 1.0000       | 0.0000         | 0.5000   |
+| amount <= 30  | 0.6726       | 0.9234         | 0.7980   |
+| amount <= 40  | 0.7788       | 0.8719         | 0.8254   |
+| amount <= 50  | 0.8703       | 0.8070         | 0.8386   |
+| amount <= 60  | 0.9129       | 0.6874         | 0.8002   |
+| amount <= 70  | 0.9443       | 0.5523         | 0.7483   |
+
+The best amount-only rule is amount <= 50, at 0.8386 balanced accuracy. That's a strong baseline: a model has to beat it to show it uses more than the amount.
+
+## Next
+- Evaluate both checkpoints with `ledgergpt.evaluate` and compare invalid recall and balanced accuracy with amount <= 50.
+- Write the SPEC.md probe predictions, including "3M becomes readable earlier and better than 1M".
+
+---
+
 ## 2026-12-08 (s1m-v2 on Kaggle)
 
 ## Tried
