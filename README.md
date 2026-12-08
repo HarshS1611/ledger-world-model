@@ -6,7 +6,7 @@ Train small character-level GPTs on synthetic token-transfer ledgers, then use l
 
 A ledger is a string of transfers such as `A3>A7:15+;` (account 3 sends 15 to account 7). The `+` means the transfer was valid. If the amount is more than the sender's balance, the marker is `x` and no balance changes. Every sequence starts from the same balances.
 
-This repository holds the data simulator, tokenizer, training and evaluation code, and the tests. The model and the probing and intervention experiments (`model.py`, `activations.py`, `probes.py`, `intervene.py`) are not in the repository yet; they will be added once they are written.
+This repository holds the data simulator, tokenizer, model, training and evaluation code, and the tests. The probing and intervention experiments (`activations.py`, `probes.py`, `intervene.py`) are not in the repository yet; they will be added once they are written.
 
 ## Install
 
@@ -42,7 +42,7 @@ Training is meant to run on Kaggle, with Hugging Face holding the data and the c
 
 ```
 configs/        tiny (CPU debug), s1m, s3m, s10m
-ledgergpt/      ledger, tokenizer, data, train, evaluate, hub, plots
+ledgergpt/      ledger, tokenizer, data, model, train, evaluate, hub, plots
 notebooks/      kaggle_train.ipynb
 tests/
 SPEC.md         the plan, to be filled in
