@@ -35,7 +35,7 @@ This does not yet show the models track exact balances. A shortcut could explain
 ## 2026-12-08 (s3m-v2 on Kaggle, baselines)
 
 ## Tried
-s3m-v2 with the same schedule as s1m-v2: lr 0.0006, 500 warmup steps, cosine decay to 0.00006, grad_clip 1.0, 20000 steps. Ran `scripts/baslines.py` on the test split.
+s3m-v2 with the same schedule as s1m-v2: lr 0.0006, 500 warmup steps, cosine decay to 0.00006, grad_clip 1.0, 20000 steps. Ran `scripts/baselines.py` on the test split.
 
 ## Expected
 Lower final val than 1M. Same plateau-then-drop shape.
