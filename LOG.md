@@ -4,6 +4,35 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-08 (s1m-v2 on Kaggle)
+
+## Tried
+s1m-v2: lr 0.0006 with 500 warmup steps, cosine decay to 0.00006, grad_clip 1.0. Fresh start.
+
+## Expected
+lr rises for 500 steps, then falls. No spike near step 2400. Val loss at or below the first run's at every step.
+
+## Happened
+lr warmup and decay as expected (0.00012 at step 100, 0.0006 at 500, 0.00006 at 20000). No spike: passed step 2400 cleanly. v2 was a hair above run 1 at step 2000 (0.8810 vs 0.8807) and below it from 2500 on.
+
+| step | run 1 val | v2 val |
+|------|-----------|--------|
+| 2000 | 0.8807    | 0.8810 |
+| 2500 | 0.9078    | 0.8810 |
+| 3000 | 0.9031    | 0.8808 |
+| 4000 | 0.8907    | 0.8794 |
+
+Final val at step 20000: 0.8338.
+
+Plateau, then a drop. Val sat near 0.880 from step 1500 to 4000 and only drifted to 0.871 by 8000. Then it fell faster: 0.8670 (8500), 0.8584 (10000), 0.8528 (12000), 0.8417 (14000). After that it flattened: 0.8367 (16000), 0.8344 (18000), 0.8338 (20000). Train loss followed the same shape. A drop like this after a long plateau could be the model starting to use balances, but the lr was also falling through this stretch (0.00043 at 8000, 0.00018 at 14000), so lower lr alone could explain part of it. The marker accuracy and the probes have to tell these apart; the loss can't.
+
+## Next
+- Evaluate s1m-v2 marker accuracy on valid vs invalid, against "always +" and "amount > 50".
+- Train s3m-v2.
+- Later (seed runs): keep checkpoints at several steps, for example 5k, 8k, 11k and 14k, not only the last one. Probing each would show whether balance tracking appears at the same point the loss drops. A strong figure for post 2.
+
+---
+
 ## 2026-12-08 (s1m on Kaggle, first attempt)
 
 ## Tried
@@ -21,6 +50,22 @@ Fix in `train.py`: linear warmup, cosine decay to `min_lr`, and gradient clippin
 
 ## Next
 Cancel the old s1m run, start s1m-v2 and s3m-v2 with Save Version. In the new log.csv the lr should rise for 500 steps, then fall. When a run finishes: `python -m ledgergpt.evaluate --config configs/s1m.yaml --ckpt runs/s1m-v2/ckpt.pt` and compare invalid-marker accuracy with the "amount > 50" rule.
+
+---
+
+## 2026-12-08 (model port)
+
+## Tried
+Ported elementaryGPT into `ledgergpt/model.py`. `forward` can return the residual stream after the embedding and after each block (n_layer + 1 states) for probing.
+
+## Expected
+Starting loss near ln(17) = 2.833. Overfit-one-batch test passes.
+
+## Happened
+Starting loss 2.871 on a real batch. Overfit test passes. Tiny run: val 1.137 to 0.904 in 300 steps.
+
+## Next
+Train s1m on Kaggle.
 
 ---
 
@@ -43,7 +88,7 @@ Amount alone does not decide validity, so a "flag amounts over 50" rule fails bo
 Balances can exceed 99 (A4 reached 114), so a balance probe needs a wider target range than the amounts (max_amount is 99).
 
 ## Next
-Decide the probe target and residual-stream access (see UNCERTAINTIES.md). Not a git repo yet, so nothing committed.
+Decide the probe target and residual-stream access (see UNCERTAINTIES.md).
 
 ---
 
