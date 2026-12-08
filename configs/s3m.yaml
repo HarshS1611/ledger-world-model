@@ -32,6 +32,6 @@ train:
   out_dir: runs/s3m
 
 hub:
-  data_repo: null    # a dataset repo on Hugging Face, for example "your-username/ledger-world-model-data"
-  model_repo: null   # a model repo for checkpoints, for example "your-username/ledger-world-model-runs"
+  data_repo: Boogeymann/ledger-world-model-data
+  model_repo: Boogeymann/ledger-world-model-runs
   private: true      # repos created by hub.py are private unless you change this
