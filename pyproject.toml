@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ledger-world-model"
+version = "0.1.0"
+description = "Small character-level GPTs on synthetic token-transfer ledgers: do they track balances internally?"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "torch",
+    "numpy",
+    "scikit-learn",
+    "matplotlib",
+    "pyyaml",
+    "tqdm",
+    "pytest",
+    "huggingface_hub",
+]
+
+[project.optional-dependencies]
+gpt2 = ["transformer_lens", "transformers", "peft"]
+
+[tool.setuptools.packages.find]
+include = ["ledgergpt*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

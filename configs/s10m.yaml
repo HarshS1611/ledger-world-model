@@ -1,0 +1,37 @@
+# About 10M parameters (9,949,457 counted). Same data as s1m and s3m. Untuned placeholder values.
+data:
+  out_dir: data/main
+  seed: 0
+  n_accounts: 8
+  start_balance: 50
+  max_amount: 99
+  invalid_fraction: 0.1
+  seq_len: 256
+  n_train: 100000
+  n_val: 2000
+  n_test: 2000
+
+model:
+  n_layer: 8
+  n_head: 8
+  n_embd: 320
+  dropout: 0.1
+  block_size: 256
+
+train:
+  seed: 0
+  device: auto
+  batch_size: 64
+  lr: 0.0003
+  weight_decay: 0.0
+  max_steps: 30000
+  eval_interval: 500
+  eval_iters: 20
+  log_interval: 100
+  ckpt_interval: 1000
+  out_dir: runs/s10m
+
+hub:
+  data_repo: null    # a dataset repo on Hugging Face, for example "your-username/ledger-world-model-data"
+  model_repo: null   # a model repo for checkpoints, for example "your-username/ledger-world-model-runs"
+  private: true      # repos created by hub.py are private unless you change this
