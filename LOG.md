@@ -4,6 +4,30 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-12 (shortcut rules, activations)
+
+## Tried
+Two shortcut rules on the test split, before writing SPEC.md: "sent only" (flag if amount > 50 minus what the sender has sent, ignoring money received) and "ignores x" (track balances but count failed transfers as if they went through). Then wrote `activations.py` and saved hidden states for both trained models and both untrained baselines.
+
+## Expected
+Both shortcuts score below the models' balanced accuracy (1M 0.9218, 3M 0.9578).
+
+## Happened
+| rule | valid recall | invalid recall | balanced |
+|------|--------------|----------------|----------|
+| true balance (replay check) | 1.0000 | 1.0000 | 1.0000 |
+| sent only | 0.5085 | 1.0000 | 0.7543 |
+| ignores x | 0.8841 | 0.8887 | 0.8864 |
+
+Neither shortcut alone explains either model. A mix of shortcuts still could, which is what the probes are for.
+
+Activations: all 2000 test sequences, 51973 transfers, split by sequence 1600 fit / 400 held out (seed 0). Saved every layer at the position before each marker and at each `;`, with sender, amount, balance before, validity, sent-so-far, received-so-far and all 8 balances. Hidden states stored as float16. Tests check the labels against `replay()`, that balance = 50 + received - sent, the 1600/400 split, and that the saved states equal the model's own at the right positions. Breaking the code on purpose (state at the marker instead of before it; crediting received money to the sender) made a test fail each time.
+
+## Next
+Probes (experiments 2 to 6).
+
+---
+
 ## 2026-12-08 (behaviour: s1m-v2 and s3m-v2 marker accuracy)
 
 ## Tried

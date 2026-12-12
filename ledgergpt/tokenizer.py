@@ -2,8 +2,6 @@ from .ledger import FORMAT_CHARS, PAD
 
 
 class Tokenizer:
-    """Character-level, with a fixed vocabulary built from the transfer format."""
-
     def __init__(self):
         self.chars = [PAD] + sorted(set(FORMAT_CHARS))
         self.stoi = {c: i for i, c in enumerate(self.chars)}

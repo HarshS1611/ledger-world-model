@@ -14,15 +14,13 @@ from ledgergpt.tokenizer import Tokenizer
 
 from conftest import ROOT
 
-# the smoke test passes if the loss on one fixed batch falls below this share of its starting value.
-# nobody has run it against a real model yet, so treat both numbers as untested
+# overfit test: loss on one fixed batch must fall below this share of its starting value
 OVERFIT_STEPS = 300
 OVERFIT_RATIO = 0.25
 
 
 class StubModel(nn.Module):
-    """A stand-in for the real model, so train.py can be tested while model.py is a stub."""
-
+    # tiny stand-in so the train.py tests run fast
     def __init__(self, model_cfg, vocab_size):
         super().__init__()
         self.block_size = model_cfg["block_size"]

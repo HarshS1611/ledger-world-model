@@ -3,7 +3,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-# every character the format can contain; the tokenizer builds its vocabulary from this
 FORMAT_CHARS = "A0123456789>:+x;"
 PAD = "_"
 VALID_MARK, INVALID_MARK = "+", "x"
@@ -50,7 +49,6 @@ def format_transfer(sender, receiver, amount, ok):
 
 
 def _draw_transfer(cfg, balances, rng):
-    # invalid transfers are drawn on purpose, at invalid_fraction, not left to chance
     if rng.random() < cfg.invalid_fraction:
         poor = np.flatnonzero(balances < cfg.max_amount)  # these senders can be asked for too much
         if len(poor) > 0:
@@ -101,12 +99,7 @@ def generate_sequences(cfg, n):
 
 
 def replay(text, cfg):
-    """Parse a transfer text and recompute the balances from start_balance.
-
-    Independent of the generator: it only reads the text. Returns (balances, valid)
-    with the same meaning as Sequence.balances and Sequence.valid, and raises
-    ValueError if a marker disagrees with the balances or the text is malformed.
-    """
+    # independent of the generator: recomputes balances from the text alone
     balances = np.full(cfg.n_accounts, cfg.start_balance, dtype=np.int64)
     snapshots, valid = [], []
     pos = 0

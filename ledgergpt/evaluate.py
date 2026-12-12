@@ -11,12 +11,7 @@ from .tokenizer import Tokenizer
 
 @torch.no_grad()
 def marker_accuracy(model, tokens, labels, tokenizer, device="cpu", batch_size=128, restrict_to_markers=True):
-    """Accuracy of the '+'/'x' marker, teacher-forced, reported separately for valid and invalid transfers.
-
-    The marker at character m is predicted from the logits at position m - 1. With
-    restrict_to_markers the model chooses between '+' and 'x' only (chance is 50%); without it the
-    prediction is the argmax over the whole vocabulary.
-    """
+    # teacher-forced; restrict_to_markers picks between '+' and 'x' only, so chance is 50%
     model.eval()
     plus, cross = tokenizer.stoi["+"], tokenizer.stoi["x"]
     right = {True: 0, False: 0}

@@ -18,7 +18,6 @@ def ledger_config(data_cfg):
 
 
 def split_seeds(base_seed):
-    # independent streams, so train, val and test are not the same sequences
     children = np.random.SeedSequence(base_seed).spawn(len(SPLITS))
     return {s: int(c.generate_state(1)[0]) for s, c in zip(SPLITS, children)}
 
@@ -64,7 +63,6 @@ def generate_data(data_cfg):
 
 
 def load_split(out_dir, split, seq_len):
-    """Returns (tokens (n, seq_len) uint8, labels dict of numpy arrays)."""
     out = Path(out_dir)
     tokens = np.fromfile(out / f"{split}.bin", dtype=np.uint8).reshape(-1, seq_len)
     with np.load(out / f"{split}_labels.npz") as f:

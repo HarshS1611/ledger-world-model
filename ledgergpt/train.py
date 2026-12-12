@@ -14,7 +14,7 @@ from .data import load_split
 from .model import build_model
 from .tokenizer import Tokenizer
 
-IGNORE = -100  # F.cross_entropy skips targets with this value; used for PAD
+IGNORE = -100  # cross_entropy's default ignore_index; marks PAD targets
 LOG_FIELDS = ["step", "train_loss", "val_loss", "lr", "elapsed_s"]
 
 
@@ -112,7 +112,7 @@ def train(cfg, resume=True, stop_at=None):
     run_dir = Path(tcfg["out_dir"])
     run_dir.mkdir(parents=True, exist_ok=True)
     ckpt_path, log_path = run_dir / "ckpt.pt", run_dir / "log.csv"
-    rng = np.random.default_rng(tcfg["seed"])  # picks the training batches; its state is checkpointed
+    rng = np.random.default_rng(tcfg["seed"])
 
     step = 0
     if resume and ckpt_path.exists():

@@ -10,7 +10,7 @@ tokens, _ = load_split(d["out_dir"], "test", d["seq_len"])
 tok = Tokenizer()
 pat = re.compile(r"A(\d+)>A(\d+):(\d+)([+x]);")
 
-rows = []  # (amount, true_valid)
+rows = []
 for row in tokens:
     text = "".join(tok.itos[int(i)] for i in row)
     for m in pat.finditer(text):

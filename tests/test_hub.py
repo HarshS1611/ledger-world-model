@@ -15,10 +15,7 @@ from conftest import ROOT
 
 
 class FakeHub:
-    """Stands in for the Hugging Face servers by keeping uploads in a local folder.
-
-    It copies files the way upload_folder and snapshot_download are documented to, so it checks
-    hub.py's own logic. Whether the real service behaves the same has not been tested here."""
+    # local stand-in for the Hugging Face servers; tests hub.py's logic, not the real service
 
     def __init__(self, root):
         self.root = Path(root)
@@ -207,13 +204,13 @@ def test_a_run_interrupted_and_resumed_from_the_hub_matches_an_uninterrupted_run
     train_mod.train(first, stop_at=10)
     hub.push_run(first)
 
-    second = make("session1")  # a new session: same run name, nothing on disk, 20 steps wanted
+    second = make("session1")
     shutil.rmtree(tmp_path / "session1")
     hub.pull_run(second)
     import torch
-    assert torch.load(tmp_path / "session1" / "ckpt.pt", weights_only=True)["step"] == 10  # it really came from the hub
+    assert torch.load(tmp_path / "session1" / "ckpt.pt", weights_only=True)["step"] == 10
     resumed = train_mod.train(second)
-    assert "resumed from step 10" in capsys.readouterr().out  # and training used it
+    assert "resumed from step 10" in capsys.readouterr().out
     assert state_equal(uninterrupted.state_dict(), resumed.state_dict())
 
 

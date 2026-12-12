@@ -1,14 +1,3 @@
-"""Move data and training runs between this machine and Hugging Face.
-
-Data goes to a dataset repo, runs (checkpoint, log, config) go to a model repo, one folder per
-dataset or run. The token comes from the HF_TOKEN environment variable (huggingface_hub reads it
-itself), and the repo ids come from the `hub:` section of the config.
-
-    python -m ledgergpt.hub push-data --config configs/s1m.yaml
-    python -m ledgergpt.hub pull-data --config configs/s1m.yaml
-    python -m ledgergpt.hub push-run  --config configs/s1m.yaml
-    python -m ledgergpt.hub pull-run  --config configs/s1m.yaml    # then train.py resumes from it
-"""
 import argparse
 from pathlib import Path
 
@@ -52,7 +41,7 @@ def pull_data(cfg, token=None):
 
 def push_run(cfg, token=None):
     repo_id, folder = _repo_id(cfg, "model_repo"), Path(cfg["train"]["out_dir"])
-    (folder / "config.yaml").write_text(yaml.safe_dump(cfg))  # which settings produced this checkpoint
+    (folder / "config.yaml").write_text(yaml.safe_dump(cfg))
     api = HfApi(token=token)
     _create(api, cfg, repo_id, "model")
     api.upload_folder(repo_id=repo_id, repo_type="model", folder_path=str(folder), path_in_repo=folder.name,
@@ -80,7 +69,7 @@ def main():
         result = COMMANDS[args.command](load_config(args.config))
     except (ValueError, FileNotFoundError) as e:
         raise SystemExit(f"{args.command}: {e}")
-    except HfHubHTTPError as e:  # for example the repo does not exist yet, or the token may not read it
+    except HfHubHTTPError as e:  # missing repo or a token without access
         raise SystemExit(f"{args.command}: Hugging Face refused the request ({type(e).__name__}): {e}")
     except LocalTokenNotFoundError:
         raise SystemExit(f"{args.command}: no Hugging Face token found; set the HF_TOKEN environment variable")

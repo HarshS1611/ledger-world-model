@@ -15,8 +15,7 @@ TOK = Tokenizer()
 
 
 class Oracle(nn.Module):
-    """Predicts the true next token by reading it from the input, so it is right at every marker
-    if and only if evaluate.py looks at the right logits position."""
+    # reads the true next token from the input: right at every marker only if evaluate.py uses the right position
 
     def forward(self, idx, targets=None):
         logits = torch.zeros(*idx.shape, TOK.vocab_size)
