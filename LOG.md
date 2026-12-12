@@ -4,6 +4,49 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-12 (probes: H1 to H5)
+
+## Tried
+`probes.py` on the saved activations of both models, trained and untrained. Every probe is fitted on the 1600 fit sequences and scored on the 400 held-out ones. Regression probes are ridge, with alpha chosen by leave-one-out CV on the fit rows only (alphas 0.01 to 10000); features standardised with fit-row statistics. Affordability is logistic regression with balanced class weights. Control task as defined in SPEC.md. Output: `results/probes/probes.csv` (model, trained, layer, probe, metric, value), `h4.json` and two plots.
+
+## Expected
+The predictions in SPEC.md (committed 8bd5ba6, before any probe ran).
+
+## Happened
+Sender balance at the position before the marker, R² on held-out sequences (MAE in balance units):
+
+| layer | 1M | 3M | untrained 1M / 3M | control 1M / 3M |
+|-------|----|----|-------------------|-----------------|
+| 0 | 0.036 (27.8) | 0.036 (27.8) | 0.030 / 0.031 | 0.063 / 0.063 |
+| 1 | 0.250 (23.4) | 0.270 (22.7) | 0.028 / 0.030 | 0.063 / 0.060 |
+| 2 | 0.259 (23.2) | 0.273 (22.7) | 0.027 / 0.030 | 0.060 / 0.073 |
+| 3 | 0.793 (12.2) | 0.682 (15.3) | 0.027 / 0.031 | 0.144 / 0.154 |
+| 4 | 0.927 (7.1) | 0.843 (10.5) | 0.027 / 0.030 | 0.137 / 0.173 |
+| 5 | 0.945 (6.0) | 0.945 (6.1) | 0.027 / 0.030 | 0.126 / 0.167 |
+| 6 | | 0.975 (4.0) | 0.030 | 0.156 |
+| 7 | | 0.977 (3.9) | 0.029 | 0.146 |
+
+- **H1, 1M: failed.** Predicted R² above 0.5 from layer 4 and a peak near 0.7. Actual: above 0.5 from layer 3 (0.793), peak 0.945 at layer 5. Earlier and much stronger than predicted.
+- **H1, 3M: partly held.** Above 0.5 from layer 3 held (0.682). Predicted peak about 0.85 at layer 5 or 6; actual 0.977 at layer 7 (0.975 at 6).
+- **H2, peak R² at least 0.1 higher for 3M: failed.** 0.977 vs 0.945, +0.032. Lower MAE held: 3.9 vs 6.0. At layers 3 and 4, 3M is lower than 1M in absolute layer number.
+- **H2, first layer where affordability beats the amount <= 50 rule (0.8386): held.** Layer 3 for both (1M 0.900, 3M 0.906; layer 2 was 0.812 and 0.825). At the last layer it reaches 0.971 and 0.984, which is near a readout of the behaviour and not counted.
+- **H3, layer 0 below 0.05: held.** 0.036 for both.
+- **H4, coefficients near -1 and +1: held, but the test is weak.** At the best layer, pred = 50.2 - 0.95 sent + 0.95 received (1M) and 49.9 - 0.98 sent + 0.98 received (3M). Balance is exactly 50 + received - sent, so any good balance probe gives these coefficients. The better evidence against the "sent a lot" shortcut: received-so-far is as readable as sent-so-far (1M 0.935 vs 0.938, 3M 0.976 vs 0.972 at the last layer); the shortcut would leave received weak.
+- **H5, untrained below 0.2 at every layer: held.** At most 0.031.
+- **H5, positive selectivity at the best layer: held.** 0.820 (1M), 0.831 (3M). The control task rises from about 0.06 to 0.13-0.17 from layer 3 on, still far below the real probe.
+
+Not predicted:
+- All 8 balances at `;` stay low: R² 0.29 to 0.41 at the best layers, against 0.95+ for the sender's balance before the marker. Per account it varies a lot (last layer, 1M: 0.13 to 0.47; 3M: 0.17 to 0.61). The models seem to work out the sender's balance where it is needed, not keep every account up to date at each `;`. One linear probe and one seed, so a lead, not a finding.
+- Sent-so-far and received-so-far are partly readable at layer 0 (R² 0.34 and 0.29): both grow with position in the sequence. The sender's balance doesn't, since it averages 50 at every position.
+
+SPEC change after the results, noted here because SPEC.md is frozen: the H2 caveat said a last-layer linear probe "matches the behaviour by construction". The saved last hidden state is before the final LayerNorm, which is not linear, so it now says "close to a linear readout (before the final LayerNorm)".
+
+## Next
+- H6: steer along the sender-balance direction at the earliest layer within 0.05 of the peak, excluding the last layer: 1M layer 4 (0.927), 3M layer 5 (0.945).
+- Send `results/probes/balance_r2_by_layer.png` to Chaewon.
+
+---
+
 ## 2026-12-12 (shortcut rules, activations)
 
 ## Tried
