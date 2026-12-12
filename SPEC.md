@@ -1,19 +1,100 @@
 # SPEC
 
+Written 2026-12-12, after training and the behaviour table, before any probe or intervention was run. The predictions below are fixed here so the results can prove them wrong.
+
 ## Question
+
+Do small transformers trained on ledger text track account balances in their activations, and do they use them to decide whether a transfer is valid (`+`) or invalid (`x`)?
 
 ## Hypotheses
 
+**H1. Where the sender's balance becomes readable.** At the position just before the marker (the last digit of the amount), a linear probe for the sender's balance before the transfer:
+- 1M (5 blocks, hidden states 0 to 5): R² above 0.5 from layer 4, peak about 0.7 at layer 4 or 5.
+- 3M (7 blocks, hidden states 0 to 7): R² above 0.5 from layer 3, peak about 0.85 at layer 5 or 6.
+
+R² is reported together with mean absolute error (MAE), because balances run up to 351 with a long tail and a few extreme values can move R² a lot.
+
+Reason: a balance is 50 plus the valid amounts received minus the valid amounts sent, so the model has to find the account's earlier transfers, read multi-digit amounts and check each earlier marker. That takes several layers of attention.
+
+**H2. 3M's probes are stronger than 1M's.** Peak balance R² at least 0.1 higher for 3M, with lower MAE. Reason: 3M catches 91.7% of invalid transfers against 84.5% for 1M, and its loss drop started about 5000 steps earlier. A caveat: better behaviour does not guarantee a linear representation, so H2 could fail even if H1 holds.
+
+The affordability probe ("can the sender pay?") is close to a tautology at the last layer: the output logits are a linear readout of the final hidden state, so a linear probe there matches the behaviour by construction. The comparison only means something at earlier layers. The prediction is about the first layer where affordability becomes readable (balanced accuracy above the amount <= 50 rule's 0.8386): layer 3 for 1M and layer 3 for 3M.
+
+**H3. Layer 0 (embedding output) is near zero.** Balance R² below 0.05 at layer 0. Reason: layer 0 is one token's embedding plus its position embedding, with no information from any earlier token. At a `;` the token is always `;`, so only the position varies, and the mean balance is 50 at every position (the 8 accounts always hold 400 between them). At the position before the marker the token is the amount's last digit, which says a little (a valid amount can't exceed the balance), so a small value above zero is possible there.
+
+**H4. Exact balances, not the "sender has already sent a lot" shortcut.** Two shortcut rules were checked on the test split (51973 transfers) before writing this:
+
+| rule | valid recall | invalid recall | balanced |
+|------|--------------|----------------|----------|
+| true balance (replay check) | 1.0000 | 1.0000 | 1.0000 |
+| amount <= 50 | 0.8703 | 0.8070 | 0.8386 |
+| sent only (ignores money received) | 0.5085 | 1.0000 | 0.7543 |
+| ignores `x` (counts failed transfers as done) | 0.8841 | 0.8887 | 0.8864 |
+| 1M model | 0.9985 | 0.8450 | 0.9218 |
+| 3M model | 0.9988 | 0.9168 | 0.9578 |
+
+Both models beat both shortcuts, so neither shortcut alone explains the behaviour. A mix of shortcuts still could. In the probes, the "sent a lot" shortcut would look like this: a probe for the amount sent so far is strong, a probe for the amount received so far is weak, and the balance probe's errors line up with the amount received. Prediction: both sent-so-far and received-so-far are readable at the best layer, and when the balance probe's predictions are regressed on the two, the coefficients come out close to -1 and +1.
+
+**H5. The probes find real structure.** The untrained-model baseline stays below R² 0.2 at every layer. The control task gives clearly positive selectivity at the best layer.
+
+Control task, adapted from Hewitt and Liang (who defined it for classification) to regression. The "input" is what the probed position can see directly:
+- Sender-balance probe (position before the marker): each (sender, last digit of the amount) pair gets one fixed random balance, drawn from the real balances of the probe's training set. 8 senders x 10 digits = 80 control values.
+- All-balance probe (at `;`): each (account, transfer index in the sequence) pair gets one fixed random balance, drawn the same way.
+
+The control values are drawn once with a fixed seed. Selectivity = real R² minus control R², on the same held-out sequences.
+
+**H6. The model uses the balance.** Steering uses the balance probe's direction, not the affordability direction: steering along the affordability direction at a late layer is nearly certain to move P(`x`), for the same reason as in H2.
+
+At the best middle layer (the earliest layer within 0.05 of the peak balance R², excluding the last layer), add 20 * w / |w|² to the hidden state at the position before the marker, where w is the sender-balance probe's weight vector. This raises the probe's reading of the sender's balance by exactly 20. Predictions:
+- Invalid transfers whose amount is above the real balance but at most real balance + 20 flip from `x` to `+`: at least half of them.
+- Invalid transfers with amount above real balance + 20 mostly don't flip: under 10%.
+- Subtracting 20 instead flips valid transfers whose amount is within 20 of the balance from `+` to `x`, at least half of them; valid transfers further below the balance stay `+`.
+- A random direction with the same norm flips under 5% of transfers in every group.
+
 ## Data
+
+`data/main` from `configs/s1m.yaml` (the same for s3m): 100000 train, 2000 val and 2000 test sequences of 256 characters. 8 accounts, each starting at 50, amounts 1 to 99, about 10% invalid (10.5% measured). On the test split, balances after each transfer have mean 50.0, sd 40.2, min 0 and max 351. Invalid transfers lean toward poorer senders (see UNCERTAINTIES.md).
 
 ## Models
 
+| run | params | layers | width | heads | final val loss |
+|-----|--------|--------|-------|-------|----------------|
+| s1m-v2 | 1.03M | 5 | 128 | 4 | 0.8338 |
+| s3m-v2 | 3.17M | 7 | 192 | 6 | 0.8275 |
+
+One seed each so far. Both have the same lr schedule (warmup 500, cosine to 0.00006) and 20000 steps.
+
 ## Experiments
+
+1. Activations: run the test split with `return_hidden=True`. Save every layer's hidden state at the position before each marker (with sender, amount, the sender's balance before the transfer, validity, sent-so-far and received-so-far), and at each `;` (with all 8 balances after the transfer).
+2. Balance probes: linear regression, per layer and per model. Two targets: the sender's balance before the transfer (position before the marker), and every account's balance (at `;`).
+3. Affordability probe: logistic regression for "amount <= sender's balance", per layer, at the position before the marker.
+4. Shortcut probes (H4): sent-so-far and received-so-far, at the same positions.
+5. Untrained-model baseline: the same probes on a freshly initialised model of each size.
+6. Control task: random labels fixed per input, then selectivity.
+7. Intervention: shift the sender-balance probe's reading by +20 and -20 at the best middle layer, against a random direction of the same norm (H6).
+
+Probes use all 2000 test-split sequences, split by sequence into 1600 for fitting and 400 for scoring (fixed seed), so a probe never sees the sequence it is scored on. The activations and probe code must use this same split.
 
 ## Metrics
 
+- Balance probes: R² and MAE (in balance units) on the held-out probe sequences.
+- Affordability probe: valid recall, invalid recall, balanced accuracy.
+- Control task: selectivity = real R² minus control R².
+- Intervention: fraction of transfers whose marker flips, per group (inside or outside the 20-unit window, valid or invalid), for the probe direction and the random direction.
+
 ## Baselines and controls
+
+Always `+`; amount <= 50; the two shortcut rules in H4; layer 0; the untrained model; the control task; a random intervention direction.
 
 ## Done means
 
+Every probe runs for every layer of both models and of the untrained models. The control task and the intervention have run. Every hypothesis above is marked held or failed in LOG.md, with the numbers.
+
 ## Limits
+
+- Linear probes only. A balance stored nonlinearly would be missed.
+- One seed per size until the seed runs. No error bars yet.
+- Teacher-forced: the model always sees the true text before the marker.
+- Synthetic, fixed-format data, with 8 accounts and the generator's own biases.
+- One final checkpoint per run, so this can't show when balance tracking appears during training.
