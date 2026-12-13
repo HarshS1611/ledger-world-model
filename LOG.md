@@ -4,6 +4,46 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-14 (activation patching: H7)
+
+## Tried
+`patching.py`, as pre-registered in the SPEC.md addendum (committed 9b34dd9 before this code was written). For held-out transfers, change the amount of one earlier valid transfer into the sender (same number of digits), keep the pair only if every earlier marker stays correct (checked with `replay`) and the current transfer's correct marker flips. 2000 pairs per model. Keep pairs the model gets right in both ledgers. At each layer, paste the counterfactual hidden state into the original run at the position before the marker and rerun the later layers. Tests check that each counterfactual changes exactly one earlier amount and flips only the current marker, and that patching does nothing at layer 0 and everything at the last layer; breaking the patch direction or the consistency check made tests fail.
+
+## Expected
+H7: layers 0 to 2 transfer under 10% of pairs; from layer 3 on, over 50%.
+
+## Happened
+Share of pairs whose marker switches to the counterfactual answer (median share of the logit gap moved in brackets):
+
+| layer | 1M (369 pairs) | 3M (604 pairs) |
+|-------|----------------|----------------|
+| 0 | 0.000 | 0.000 |
+| 1 | 0.000 | 0.000 |
+| 2 | 0.000 | 0.000 |
+| 3 | 0.171 (0.34) | 0.012 (0.03) |
+| 4 | 0.556 (0.72) | 0.071 (0.20) |
+| 5 | 1.000 (last layer) | 0.202 (0.38) |
+| 6 | | 0.503 (0.69) |
+| 7 | | 1.000 (last layer) |
+
+Layer 0 and the last layer are fixed by construction (see the addendum).
+
+- **H7, layers 0 to 2 under 10%: held.** Exactly 0 in both models.
+- **H7, over 50% from layer 3 on: failed.** Layer 3 transfers 17% (1M) and 1% (3M). Over 50% only at the layer before the last: 1M layer 4 (56%), 3M layer 6 (50%).
+
+Reading: the decision position carries the answer only late. At layer 3 the balance is already linearly decodable there (probe R² 0.79 in 1M, 0.68 in 3M), but replacing that state with the counterfactual one mostly does not change the decision: the later layers get the outcome from elsewhere, most likely by attending back to the earlier transfers. This fits H6 failing. "Decodable at the position" and "used from the position" come apart until the last one or two layers. In 3M the gap is wider: decodable at layer 3, decisive only at layer 6.
+
+Pairs the model gets right in both ledgers are few: 369 of 2000 (18%) for 1M and 604 of 2000 (30%) for 3M, although the models get about 98% of all transfers right. The counterfactuals are built so the current amount lands on the other side of the sender's balance, so they sit near the boundary, where the models are often wrong (sender-balance probe MAE is 6.0 and 3.9). So the patching numbers describe the easier near-boundary cases, and the low share is itself a result: the models' sense of the balance is coarse near the edge, and 3M is better at it.
+
+Mostly valid originals: 1822 of 2000 pairs flip a valid transfer to invalid. Kept: 280 valid + 89 invalid (1M), 494 + 110 (3M). Transfer is higher for invalid originals at every middle layer.
+
+## Next
+- Patch the earlier positions too (the changed transfer's amount, or all positions from the change on) to find where the balance is read from.
+- The pairs in `results/patching/*_pairs.csv` are matched pairs for Chaewon (Q5).
+- Seed runs.
+
+---
+
 ## 2026-12-13 (intervention: H6)
 
 ## Tried
