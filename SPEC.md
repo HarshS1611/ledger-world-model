@@ -98,3 +98,15 @@ Every probe runs for every layer of both models and of the untrained models. The
 - Teacher-forced: the model always sees the true text before the marker.
 - Synthetic, fixed-format data, with 8 accounts and the generator's own biases.
 - One final checkpoint per run, so this can't show when balance tracking appears during training.
+
+## Addendum 2026-12-14: H7 (written after H6 failed, before any patching was run)
+
+H6 failed: steering along the balance probe's direction flipped no markers. H7 tests whether the model uses the balance without relying on any probe direction.
+
+**Counterfactual pairs.** For a held-out transfer the model gets right, change the amount of one earlier valid transfer into the sender, keeping the same number of digits so every position lines up. Keep the pair only if the changed ledger is still consistent (every earlier marker stays correct, checked with `replay`), the current transfer's correct marker flips, and the model gets both versions right.
+
+**Patching.** Run the original ledger. At layer L, at the position before the current marker, replace the hidden state with the one from the counterfactual run, and rerun the layers after L. Transfer rate = share of pairs whose marker switches to the counterfactual answer. Done for every layer, both models.
+
+**H7.** Patching at layers 0 to 2 transfers almost nothing (under 10% of pairs). Patching from layer 3 onward transfers most of them (over 50%). If it holds, the balance is computed at the decision position from layer 3 on and the model uses it. If patching this one position fails at every layer below the last, the model re-reads the earlier transfers after the patch instead, which is a finding too.
+
+Layer 0 transfers nothing by construction: the token and position at the decision position are the same in both ledgers. At the last layer the patch replaces everything the logits read, so it transfers by construction too. The informative layers are those in between.
