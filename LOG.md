@@ -4,6 +4,37 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-13 (intervention: H6)
+
+## Tried
+`intervene.py`, as pre-registered in SPEC.md. Direction: the sender-balance ridge probe's weight vector in raw activation space, scaled so adding it raises the probe's reading by exactly 20 (20 w / |w|²). Layer: the earliest within 0.05 of the peak R², not the last: 1M layer 4, 3M layer 5. The shift is added at the position before the marker only, and the rest of the model is rerun from that layer. Controls: 5 random directions with the same norm. Held-out sequences only. Flips counted among transfers the clean model got right. Tests check the patched pass against a full rerun at every layer, and that the direction moves the probe reading by exactly 20; breaking the code on purpose (shift leaking into other positions, off-by-one layer, wrong scale) made tests fail.
+
+## Expected
++20 flips at least half of invalid transfers with amount <= balance + 20 from `x` to `+`, under 10% of those further out; -20 flips at least half of valid transfers with amount > balance - 20; random directions under 5% everywhere.
+
+## Happened
+**H6 failed.** Zero flips in every group, for the probe direction and the random directions alike, in both models (1M: 262 invalid inside the window, 621 outside, 4855 and 4490 valid; 3M: 326, 629, 4857, 4490). Results in `results/intervene/`.
+
+Follow-up check (exploratory, not pre-registered): the mean change in the logit gap (logit of `+` minus logit of `x`) at the marker, on 40 held-out sequences, for pushes of +20, +100 and +400 in probe units:
+
+| model, layer | shift norm for +20 | mean hidden norm | +20 | +100 | +400 |
+|---|---|---|---|---|---|
+| 1M, 3 | 0.28 | 12.1 | +0.014 | +0.073 | +0.305 |
+| 1M, 4 | 0.56 | 18.7 | +0.013 | +0.070 | +0.169 |
+| 3M, 4 | 0.44 | 36.3 | +0.002 | +0.009 | +0.042 |
+| 3M, 5 | 0.69 | 51.5 | -0.006 | -0.027 | -0.091 |
+
+Even a push 20 times larger (a "balance" change of 400) barely moves the gap, and in 3M layer 5 it moves the wrong way. Only layer 0 responds strongly (1M: -0.71 for +20), and in the wrong direction, so that is a side effect of the shift, not balance.
+
+Reading: the direction a linear probe uses to read the balance is not the direction the model uses to act on it. A ridge probe can lean on directions with little variance, so its direction is short and may sit off the model's own pathway. So the probes show the balance is linearly decodable (H1 to H5), but this test does not show the model uses that direction. It does not show the model ignores balances either: behaviour beats every amount and shortcut rule.
+
+## Next
+- Activation patching instead of steering: copy the hidden state at the position before the marker from a matching transfer with a different sender balance, and check whether the marker follows the copied balance. This does not depend on the probe's direction.
+- Steering along the mean difference between high- and low-balance states, or the affordability direction at the first layer where it is readable (layer 3), labelled exploratory.
+- Seed runs (Phase 7).
+
+---
+
 ## 2026-12-12 (probes: H1 to H5)
 
 ## Tried
