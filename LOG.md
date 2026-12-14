@@ -4,6 +4,45 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-15 (1M seeds 1 and 2)
+
+## Tried
+Retrained 1M with `train.seed` 1 and 2 (`configs/s1m_seed1.yaml`, `s1m_seed2.yaml`): same data (data seed 0), same schedule, 20000 steps. Then evaluation, activations, probes and patching on each, exactly as for seed 0. The untrained baseline is shared, since it doesn't depend on the train seed. Note: each seed's val loss uses slightly different fixed val batches (seed + 1), so compare seeds on the test-set numbers.
+
+## Expected
+Seed 0's results hold up across seeds.
+
+## Happened
+| | seed 0 | seed 1 | seed 2 | mean ± sd |
+|---|---|---|---|---|
+| final val loss | 0.8338 | 0.8448 | 0.8409 | 0.8398 ± 0.0056 |
+| valid recall | 0.9985 | 0.9954 | 0.9955 | 0.9965 |
+| invalid recall | 0.8450 | 0.7313 | 0.7853 | 0.787 ± 0.057 |
+| balanced accuracy | 0.9218 | 0.8634 | 0.8904 | 0.892 ± 0.029 |
+| sender balance R², layer 3 | 0.793 | 0.702 | 0.350 | |
+| sender balance R², layer 4 | 0.927 | 0.848 | 0.841 | |
+| peak R² (layer 5) | 0.945 | 0.856 | 0.884 | 0.895 ± 0.045 |
+| MAE at peak | 6.0 | 9.8 | 8.7 | |
+| selectivity at peak | 0.820 | 0.729 | 0.773 | 0.774 ± 0.046 |
+| untrained R², max | 0.030 | 0.030 | 0.030 | |
+| patching pairs right in both ledgers | 369 | 191 | 256 | |
+| patching transfer, layers 0 to 2 | 0 | 0 | at most 0.004 | |
+| patching transfer, layer 3 | 0.171 | 0.084 | 0.008 | |
+| patching transfer, layer 4 | 0.556 | 0.330 | 0.488 | |
+
+- The spread across seeds is large. Seed 0 was the best of three, not typical. The sd of val loss (0.0056) is as large as the 1M vs 3M seed-0 gap (0.0063), so no size comparison until the 3M seeds are done.
+- Seeds 1 and 2 still beat every amount rule, but not the "ignores x" shortcut (balanced 0.8864) clearly: seed 1 is below it (0.863), seed 2 just above (0.890). The claim "1M beats every shortcut" holds for seed 0 only.
+- The three seeds rank the same on val loss, invalid recall and peak probe R² (0 best, 2 middle, 1 worst). Three seeds, so a hint, not a result: a better balance representation goes with better behaviour.
+- Stable across seeds: layer 0 and the untrained model near 0.03; selectivity clearly positive; patching transfers nothing at layers 0 to 2 and becomes decisive only late.
+- Seed 2 computes the balance a layer later: R² 0.350 at layer 3 (0.793 and 0.702 in seeds 0 and 1), 0.841 at layer 4. Its patching moves later the same way (layer 3: 0.008; layer 4: 0.488). Probe and patching agree on where the computation happens in each seed.
+- H1 for 1M ("above 0.5 from layer 4"): seeds 1 and 2 cross 0.5 at layer 3 and layer 4. H3 and H5 hold in all three seeds. H7 (over 50% from layer 3): fails in all three.
+
+## Next
+- 3M seeds 1 and 2.
+- Bootstrap intervals over the test set for each seed.
+
+---
+
 ## 2026-12-14 (activation patching: H7)
 
 ## Tried
