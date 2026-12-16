@@ -4,6 +4,48 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-17 (3M seeds 1 and 2)
+
+## Tried
+Retrained 3M with `train.seed` 1 and 2 (`configs/s3m_seed1.yaml`, `s3m_seed2.yaml`), same data and schedule, 20000 steps. Evaluation, activations, probes and patching on each, as for the 1M seeds. Untrained baseline shared with seed 0.
+
+## Expected
+3M seed 0 is typical, as 1M seed 0 was not, and the 1M vs 3M gap is larger than the seed spread.
+
+## Happened
+| | seed 0 | seed 1 | seed 2 | mean ± sd |
+|---|---|---|---|---|
+| final val loss | 0.8275 | 0.8266 | 0.8266 | 0.8269 ± 0.0005 |
+| valid recall | 0.9988 | 0.9990 | 0.9989 | 0.9989 |
+| invalid recall | 0.9168 | 0.9132 | 0.9194 | 0.917 ± 0.003 |
+| balanced accuracy | 0.9578 | 0.9561 | 0.9592 | 0.958 ± 0.002 |
+| sender balance R², layer 3 | 0.682 | 0.335 | 0.316 | |
+| sender balance R², layer 4 | 0.843 | 0.844 | 0.912 | |
+| peak R² (layer 6 or 7) | 0.977 | 0.980 | 0.977 | 0.978 ± 0.002 |
+| MAE at last layer | 3.9 | 3.6 | 3.8 | |
+| selectivity at last layer | 0.831 | 0.839 | 0.829 | 0.833 ± 0.005 |
+| untrained R², max | 0.031 | 0.031 | 0.031 | |
+| affordability balanced, layer 3 | 0.906 | 0.848 | 0.843 | |
+| patching pairs right in both ledgers | 604 | 611 | 623 | |
+| patching transfer, layers 0 to 2 | 0 | at most 0.002 | 0 | |
+| patching transfer, layer 3 | 0.012 | 0.003 | 0.000 | |
+| patching transfer, layer 4 | 0.071 | 0.077 | 0.022 | |
+| patching transfer, layer 5 | 0.202 | 0.188 | 0.225 | |
+| patching transfer, layer 6 | 0.503 | 0.409 | 0.555 | |
+
+- 3M is far more stable than 1M: val loss sd 0.0005 against 0.0056, invalid recall sd 0.003 against 0.057. 3M seed 0 is typical.
+- Size matters, now with seeds: every 3M seed beats every 1M seed on val loss, invalid recall and peak R². Mean invalid recall 0.917 against 0.787; the val loss gap (0.013) is over twice the 1M sd. All three 3M seeds beat the "ignores x" shortcut (0.8864) by about 0.07.
+- H2 (3M peak R² at least 0.1 higher): fails on seed means too, 0.978 against 0.895 (+0.083). Closer than seed 0 alone (+0.032), since 1M seed 0 was the best 1M seed.
+- H1 for 3M ("above 0.5 from layer 3"): holds for seed 0 only. Seeds 1 and 2 cross at layer 4 (0.84 and 0.91). Seed 0's layer 3 is the odd one here, the opposite of 1M, where seed 2 was late. Peak is higher than predicted (0.98 against about 0.85). H3 and H5 hold in all six models.
+- H7 fails in all three 3M seeds: layer 3 transfers at most 1%, and over 50% comes only at layer 6 (seeds 0 and 2) or not before the last layer (seed 1, 0.409 at layer 6).
+- Readable is not enough. At layer 4 the probe gets R² 0.84 to 0.91 in all three 3M seeds, yet patching that one position transfers 2% to 8%. In 3M the balance becomes linearly readable at the decision position two layers before patching it there decides the marker. In 1M, patching at the first layer with R² above 0.84 (layer 4) already transfers 33% to 56%. Our reading: the bigger model keeps re-reading the earlier transfers in later layers, so one patched position gets outvoted. Not tested yet.
+
+## Next
+- Patch the earlier transfer positions too (where the changed amount is), to test the re-reading idea.
+- Bootstrap intervals over the test set for each seed.
+
+---
+
 ## 2026-12-15 (1M seeds 1 and 2)
 
 ## Tried
