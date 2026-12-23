@@ -4,6 +4,50 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-23 (masked-head probes: H8)
+
+## Tried
+`masking.py`, as pre-registered in the SPEC.md H8 addendum (committed 83e244a before any masked run). Zero-ablate one attention head at every position, with the same method as Chaewon's `pruning_pilot.gates` (read from her repo, not run). Then read the sender's balance at the position before the marker in two ways: the old probe (fitted on the unmasked model) applied to the masked activations, and a probe refitted on the masked activations. Five flagged heads from Chaewon's ablations, each with an unflagged control from the same layer. Sanity check: masking nothing reproduced the saved activations exactly in all five checkpoints, and hidden states before the masked block are unchanged. Tests check that the hook equals zeroing the head's value weights, that only later hidden states change, and that hooks are removed after an error. Breaking the hook on purpose (halving instead of zeroing; masking the wrong block) made tests fail.
+
+## Expected
+See SPEC.md H8. "Drop" means R² falls by more than 0.05 from the unmasked model, at the last hidden state.
+
+## Happened
+Sender balance R² at the last hidden state (change from unmasked in brackets):
+
+| checkpoint | head | unmasked | old probe | refitted probe |
+|---|---|---|---|---|
+| 3M seed 1 | **L2H0** | 0.980 | 0.875 (-0.105) | 0.973 (-0.007) |
+| | L2H3 (control) | 0.980 | 0.960 (-0.020) | 0.978 (-0.002) |
+| 3M seed 2 | **L2H2** | 0.977 | 0.923 (-0.054) | 0.964 (-0.013) |
+| | L2H5 (control) | 0.977 | 0.972 (-0.005) | 0.974 (-0.003) |
+| 1M seed 0 | **L3H3** | 0.945 | 0.843 (-0.102) | 0.914 (-0.031) |
+| | L3H2 (control) | 0.945 | 0.921 (-0.024) | 0.945 (0.000) |
+| 1M seed 1 | **L0H3** | 0.856 | 0.715 (-0.141) | 0.750 (-0.106) |
+| | L0H1 (control) | 0.856 | 0.800 (-0.056) | 0.816 (-0.040) |
+| 1M seed 2 | **L2H2** | 0.884 | 0.691 (-0.193) | 0.839 (-0.045) |
+| | L2H3 (control) | 0.884 | 0.878 (-0.006) | 0.887 (+0.003) |
+
+Every layer is in `results/masking/*_masking.csv`.
+
+- **3M seed 1 L2H0, "old drops, refitted doesn't": held.** -0.105 against -0.007. The balance is all still there, it just moved. This matches Chaewon's result for the same head: accuracy at a fixed threshold falls a lot, but pair ordering barely changes. The control head in the same layer moves the old probe only -0.020.
+- **3M seed 2 L2H2, "both drop": failed.** At the last layer only the old probe drops (-0.054); the refitted probe is within 0.013. In the middle the refitted probe does drop (layer 4: 0.912 to 0.838; layer 5: 0.955 to 0.876), and it recovers by layer 6. So this head slows the balance down rather than removing it, at least as far as a linear probe can tell. That doesn't explain Chaewon's large pair-ordering loss (-11.8 points) for this head, so the head may matter for something other than the balance.
+- **1M seed 1 L0H3, "refitted drops": held.** -0.106. It's the only flagged head that removes balance information. Its effect starts right at layer 1 (0.290 to 0.217).
+- **1M seed 2 L2H2, "refitted drops": failed, narrowly.** -0.045, just under the 0.05 line. The old probe drops the most of any head (-0.193).
+- **1M seed 0 L3H3, "old drops, refitted drops less": held.** -0.102 against -0.031. One layer after the mask the refitted probe also drops (layer 4: 0.927 to 0.814), then recovers partly.
+- **Controls, "neither drops": 4 of 5 held.** 1M seed 1 L0H1 fails: old -0.056, refitted -0.040. In that model, masking either layer-0 head hurts. With only 4 heads per layer in 1M, each layer-0 head may be needed.
+
+Not predicted:
+- Right after the masked block, the old probe can go far below zero (3M seed 1 layer 3: -1.19 for L2H0, -0.23 for its control). Zero ablation pushes the next hidden state away from where the probe was fitted, for flagged and control heads alike. So the size of the old-probe drop right after the mask says little; the comparison at later layers, against the control, is what counts.
+- Overall picture: 4 of 5 flagged heads mainly shift where the balance sits and leave it readable by a new probe (refitted drop 0.045 or less at the last layer). Masking a head mostly changes the representation's position, not its content. This fits Chaewon's finding that refitting the threshold recovers most of the fixed-threshold losses.
+
+## Next
+- Mean ablation instead of zero ablation, to check the old-probe drops aren't caused by off-distribution activations.
+- Ask Chaewon what 3M seed 2 L2H2 might carry besides the balance, given its large pair-ordering loss.
+- Patching with the masked model: does masking L2H0 change where the decision is made?
+
+---
+
 ## 2026-12-17 (3M seeds 1 and 2)
 
 ## Tried
