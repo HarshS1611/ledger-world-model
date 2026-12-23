@@ -74,7 +74,7 @@ CONFIGS = sorted((ROOT / "configs").glob("*.yaml"))
 
 
 def test_the_expected_configs_exist():
-    assert [p.stem for p in CONFIGS] == ["s10m", "s1m", "s3m", "tiny"]
+    assert [p.stem for p in CONFIGS] == ["s10m", "s1m", "s1m_seed1", "s1m_seed2", "s3m", "s3m_seed1", "s3m_seed2", "tiny"]
 
 
 @pytest.mark.parametrize("path", CONFIGS, ids=lambda p: p.stem)
