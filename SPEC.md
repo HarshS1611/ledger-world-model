@@ -110,3 +110,36 @@ H6 failed: steering along the balance probe's direction flipped no markers. H7 t
 **H7.** Patching at layers 0 to 2 transfers almost nothing (under 10% of pairs). Patching from layer 3 onward transfers most of them (over 50%). If it holds, the balance is computed at the decision position from layer 3 on and the model uses it. If patching this one position fails at every layer below the last, the model re-reads the earlier transfers after the patch instead, which is a finding too.
 
 Layer 0 transfers nothing by construction: the token and position at the decision position are the same in both ledgers. At the last layer the patch replaces everything the logits read, so it transfers by construction too. The informative layers are those in between.
+
+## Addendum 2026-12-23: H8, masked-head probes (written before any masked run)
+
+Chaewon's head ablations (repo `chaewon-research/ledgergpt-pruning`, `results/cross_seed`, `results/individual_heads`) flag heads whose masking hurts marker accuracy. For some of them (L2H0 in 3M seed 1) accuracy at a fixed threshold drops a lot but recovers after refitting the threshold, and pair ordering barely changes. This tests whether such a head carries the balance or only shifts where it sits in activation space.
+
+**Masking.** The same method as Chaewon's `pruning_pilot.gates`: a forward hook on `blocks[b].sa.heads[h]` multiplies that head's output by 0 at every position, before the heads are concatenated. Head indices are 0-based block numbers, as in Chaewon's repo, so masking block b changes hidden states b+1 onward.
+
+**Two probe readings**, sender balance at the position before the marker, same 1600/400 split as the main probes:
+- Old probe: the ridge probe fitted on the unmasked model's fit rows, applied to the masked model's held-out activations. A drop means the balance moved in activation space (the counterpart of Chaewon's fixed threshold).
+- Refitted probe: a new ridge probe fitted and scored on the masked activations. If it stays high, the balance is still linearly there (the counterpart of the refitted threshold).
+
+Reported at every hidden state after the masked block. The predictions use the last hidden state.
+
+**Heads.** Flagged, then a control from the same layer (the head with the smallest effect in Chaewon's rankings for that checkpoint):
+
+| checkpoint | flagged | control |
+|---|---|---|
+| 1M seed 0 | L3H3 | L3H2 |
+| 1M seed 1 | L0H3 | L0H1 |
+| 1M seed 2 | L2H2 | L2H3 |
+| 3M seed 1 | L2H0 | L2H3 |
+| 3M seed 2 | L2H2 | L2H5 |
+
+**H8**, with "drop" meaning the R² falls by more than 0.05 from the unmasked model's:
+- 3M seed 1 L2H0 (fixed accuracy -30.6, refitted -4.6, pair ordering -2.3 points): the old probe drops, the refitted probe does not. The head shifts the representation.
+- 3M seed 2 L2H2 (fixed -22.7, refitted -17.5, ordering -11.8): both drop. The head carries balance information.
+- 1M seed 1 L0H3 and 1M seed 2 L2H2 (fixed accuracy up, ordering down 10 to 12 points): the refitted probe drops.
+- 1M seed 0 L3H3 (ordering -6.5 points, large threshold shift): the old probe drops; the refitted one drops less than the old one.
+- All five controls: neither probe drops.
+
+**Sanity check, before any masked result is read:** masking no head must reproduce the saved unmasked activations and probe R² exactly.
+
+Limits: zero ablation can push activations off their usual range, so an old-probe drop may partly reflect that. One probe type (linear). Five checkpoints, one flagged head each.
