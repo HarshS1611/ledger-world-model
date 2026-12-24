@@ -2,7 +2,7 @@
 
 **Finding:** small transformers trained on money-transfer ledgers compute the sender's balance, and a linear probe can read it almost perfectly, but the balance only decides the outcome in the last layer or two. In the 3M model it sits readable but not yet decisive for about two layers.
 
-**Write-up:** WRITEUP_LINK
+**Write-up:** https://harshs1611.github.io/ledger-world-model/
 
 ![Probe R² and patching transfer by layer for the 1M and 3M models, three seeds each](posts/fig_readable_vs_decisive.png)
 
