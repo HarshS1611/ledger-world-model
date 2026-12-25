@@ -4,6 +4,49 @@ One entry per session, newest first. Copy the block below.
 
 ---
 
+## 2026-12-25 (balance estimate vs decision midpoint: H9)
+
+## Tried
+`margin_probe.py`, as pre-registered in the SPEC.md H9 addendum (committed 3cc62b7 before any H9 run). Chaewon's margin set for 3M seed 2 (her repo, commit 995435b, read as data, her code not run): 300 histories x 10 margins. Same checkpoint as hers (sha256 checked). For the unmasked model and each layer-2 head zeroed, the score logit(`+`) - logit(`x`) at the position before the marker, and the H8 old probe (fitted on unmasked test-split activations) at hidden states 7 and 3. Her files are private, so only aggregates are committed (`results/h9/`, with the input sha256s). Tests check the score against a prefix-only forward, that masking changes only later states, the +m/-m pairing, and that a noisy regressor flattens a slope; breaking the pairing or reading one position early made a test fail.
+
+## Expected
+H9: across the 300 histories at margin 2, the L2H2 balance-estimate shift and midpoint shift correlate with r >= 0.5 at the last hidden state, and more than for the five other layer-2 heads. Chaewon's midpoint/gap split was already known, so not a prediction.
+
+## Happened
+Score check passed: max difference from her scores 1.8e-5 or less in all 7 configurations (cutoff 1e-3).
+
+Dense probe on her short histories (8 transfers): last layer MAE 3.54 (test split 3.81), R² 0.91, mean error +0.09. So no distribution-shift penalty at the last layer. Layer 3 is poor here: MAE 15.4, R² -0.66, biased +13.6 (on the test split it was already only 0.32 R² for this seed).
+
+Margin 2, last hidden state, per-history shifts (SD across histories) and their correlation:
+
+| head | r [95%] | balance shift, mean (SD) | midpoint shift, mean (SD) |
+|---|---|---|---|
+| **L2H2** | 0.71 [0.65, 0.76] | -3.92 (7.22) | -3.86 (3.44) |
+| L2H0 | 0.92 [0.90, 0.93] | -1.42 (3.42) | -0.70 (1.15) |
+| L2H1 | 0.89 [0.87, 0.91] | -2.07 (3.52) | -0.82 (1.06) |
+| L2H3 | 0.83 [0.79, 0.86] | +0.68 (0.99) | +0.13 (0.33) |
+| L2H4 | 0.86 [0.83, 0.89] | +2.32 (2.56) | +0.59 (0.84) |
+| L2H5 | 0.72 [0.66, 0.76] | -0.70 (1.69) | +0.20 (0.60) |
+
+- **H9: r >= 0.5 held (0.71), "above all five controls" failed.** Every other head is as high or higher (0.72 to 0.92). As pre-registered, this counts as not distinguishable from a general perturbation. At the last layer the probe and the score read the same vector, so any head that moves the state moves both together.
+- What does set L2H2 apart is size, not correlation: its balance shift varies about twice as much across histories (SD 7.2 against 3.5 or less) and its midpoint shift three times as much (3.4 against 1.15 or less).
+- Layer 3 (secondary): L2H2's r is about 0 at every margin (0.02 at margin 2), while the controls range from -0.35 to +0.23. Right after the mask, the probe's balance shift is nearly constant across histories (+5.4, SD 1.4) and doesn't predict which histories' midpoints move. Weak evidence, since the layer-3 probe is poor on these histories.
+- Other margins, last layer: L2H2's r rises with margin (0.70 at 1, 0.76 at 5, 0.85 at 10, 0.90 at 20).
+
+Descriptive:
+- Slope of score against margin (|margin| <= 5): unmasked 0.70 per balance unit; L2H2 0.46; other heads 0.68 to 0.71. Against the probe-estimated margin the slopes are flatter (0.31 unmasked, 0.33 L2H2), so Chaewon's point holds: probe error flattens the slope, and the true-margin slope is the one to quote.
+- With L2H2 masked the probe reads the balance about 3 to 6 lower (more at negative margins) and its MAE doubles (6.7 to 8.9 against 3.2 to 4.2).
+- The estimate varies within a history even though the true balance is fixed: SD 2.37 unmasked, 2.53 with L2H2.
+
+Reading: masking L2H2 lowers the balance read at the last layer (-3.9 balance units on average) and lowers the midpoints (-3.9 logits; the two are in different units). Exploratory, not pre-registered: at the unmasked slope of 0.70 logits per balance unit, a -3.9 balance shift would predict about -2.7 logits, less than the -3.9 seen. And under L2H2 the slope against the true margin drops (0.70 to 0.46) while the slope against the estimated margin doesn't (0.31 to 0.33), as if the score still follows the model's own balance reading. But the per-history test can't tell this apart from the generic coupling that every head shows, so H9 doesn't show the midpoint shift comes from the balance estimate. L2H2 is the head that disturbs both the most and flattens the score-margin slope.
+
+## Next
+- A test that breaks the shared-vector coupling: read the balance at an earlier layer with a probe that works on these histories (layers 4 to 6), or refit the probe on short histories.
+- Send Chaewon the aggregates; ask before publishing anything per example from her data.
+- Mean ablation instead of zero ablation (still open from H8).
+
+---
+
 ## 2026-12-23 (masked-head probes: H8)
 
 ## Tried
