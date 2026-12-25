@@ -143,3 +143,33 @@ Reported at every hidden state after the masked block. The predictions use the l
 **Sanity check, before any masked result is read:** masking no head must reproduce the saved unmasked activations and probe R² exactly.
 
 Limits: zero ablation can push activations off their usual range, so an old-probe drop may partly reflect that. One probe type (linear). Five checkpoints, one flagged head each.
+
+## Addendum 2026-12-25: H9, balance estimate vs decision midpoint (written before any H9 run)
+
+Chaewon's margin set for 3M seed 2 (her repo, `evaluation/margin_evaluation.json` and `results/single_head_margin/scores.json`, at commit 995435b): 300 histories, each a fixed run of 7 transfers followed by one transfer from the same sender at 10 margins (balance minus amount: ±1, ±2, ±5, ±10, ±20). Her scores are logit(`+`) minus logit(`x`) at the position before the marker, for the unmasked model and with each layer-2 head zeroed. Her files are private, so they are not copied here. The script takes their paths and checks their sha256.
+
+**Already seen before writing this.** Chaewon's midpoint/gap decomposition. Masking L2H2 costs 24.18 points of AUROC at margin 2, of which the midpoint (the average score of the +2 and −2 versions of a history) accounts for 17.68 and the gap 6.50. The midpoint SD across histories rises from 1.26 to 3.28. So "L2H2 moves midpoints differently in each history" is not a prediction here.
+
+**Score check, before anything else.** Our score at `marker_index - 1` (full padded text, same masking as H8) must match hers for all 3000 examples and all 7 configurations (unmasked, L2H0 to L2H5), max absolute difference under 1e-3, with examples matched by (block_id, margin). If any configuration fails, stop and report only that.
+
+**Balance estimate.** The old probe from H8: ridge on the unmasked 3M seed 2 fit rows, sender balance at the position before the marker. Applied to unmasked and masked hidden states of the 3000 examples. Primary: last hidden state. Secondary, labelled as such: hidden state 3, right after the masked block.
+
+**Per-history shifts**, for history i at margin m:
+- balance shift: masked minus unmasked estimate, averaged over the +m and −m versions;
+- midpoint shift: masked midpoint minus unmasked midpoint, midpoint being the mean score of the +m and −m versions.
+
+**H9.** Pearson r between the two shifts across the 300 histories, at margin 2, for L2H2, last hidden state. Predicted: r ≥ 0.5. L2H2's midpoints move because its balance estimate moves.
+- r ≥ 0.5: the midpoint shift comes from the balance estimate.
+- r < 0.3 (including negative r): the balance estimate is not what moves; the step after it does.
+- 0.3 ≤ r < 0.5: mixed.
+
+At the last hidden state the score and the probe read the same vector, so any perturbation can move both together. The balance reading therefore also needs L2H2's r to be above the r of all five other layer-2 heads. If it isn't, the result is reported as "not distinguishable from a general perturbation". 95% intervals from 2000 bootstrap draws over histories.
+
+**Descriptive, no predictions:**
+- the unmasked probe's accuracy on these histories (MAE first, since balances only span 30 to 79; R² second), against its held-out MAE of 3.8 on the test split;
+- probe error (estimate minus true balance) by margin, for each configuration;
+- spread of the estimate within a history (SD over its 10 versions, whose true balance is the same), averaged over histories;
+- slope of score against the true margin and against the estimated margin (estimate minus amount), pooled OLS over margins up to ±5, for each configuration. Errors in the estimate flatten the second slope, so the two are compared;
+- the H9 correlation at the other margins.
+
+Limits: these histories are short (8 transfers, marker at positions 72 to 78) next to the test split (about 26 transfers), so the probe sees a distribution shift. One checkpoint, one probe type, zero ablation only.

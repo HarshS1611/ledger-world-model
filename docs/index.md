@@ -192,3 +192,7 @@ I looked at one final checkpoint per run, so I can't say when during training th
 3. Probe checkpoints saved during training, to see whether balance tracking appears when the loss drops.
 4. Steer along the mean difference between high-balance and low-balance states, in place of the probe's own direction.
 5. Follow up the head-masking results with Chaewon Yoon. In 4 of 5 flagged heads, masking moves the balance in activation space without removing it.
+
+---
+
+*Edited with AI assistance. Experiments and results are mine.*
